@@ -33,6 +33,7 @@ The application integrates directly with the Windows Core Audio API via managed 
 - Target volume percentage control  
 - Smooth volume restoration  
 - Self-healing audio session reattachment  
+- Clean uninstall support  
 - MVVM-based WPF user interface  
 
 ---
@@ -75,6 +76,7 @@ StudyMute/
 - **Audio Interop:** NAudio.CoreAudioApi  
 - **Logging:** Serilog  
 - **Concurrency:** Task, CancellationTokenSource, ConcurrentDictionary  
+- **Installer:** Inno Setup  
 
 ---
 
@@ -86,23 +88,30 @@ StudyMute/
 
 ---
 
-## 🚀 Installation
+## 🚀 Installation (Recommended)
 
-### Download Release
+### Windows Installer
 
 1. Go to:
    👉 https://github.com/NJ555/StudyMute/releases
-2. Download the latest:
+
+2. Download the latest installer:
    ```
-   StudyMute_vX.X.X_win-x64.zip
-   ```
-3. Extract the ZIP file.
-4. Run:
-   ```
-   StudyMute.UI.exe
+   StudyMute_vX.X.X_Setup.exe
    ```
 
-> Do not run directly from inside the ZIP file.
+3. Double-click the installer
+
+4. Click:
+   ```
+   Next → Install → Finish
+   ```
+
+The installer will:
+- Install StudyMute into Program Files
+- Create a Start Menu shortcut
+- Optionally create a Desktop shortcut
+- Register clean uninstall support
 
 ---
 
@@ -129,6 +138,23 @@ src/StudyMute.UI/bin/Release/net8.0-windows/win-x64/publish/StudyMute.UI.exe
 3. Add music applications (e.g., spotify)
 4. Set fade duration and target volume
 5. Start monitoring
+
+When study audio is detected:
+→ Music volume fades down
+
+When study audio stops:
+→ Music volume restores automatically
+
+---
+
+## 📦 Distribution
+
+Each GitHub release includes:
+
+- Windows installer (.exe)
+- Versioned release notes
+- Production-ready build
+- Clean uninstall support
 
 ---
 
