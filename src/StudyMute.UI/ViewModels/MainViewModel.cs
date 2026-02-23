@@ -29,6 +29,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly IAudioSessionMonitor    _monitor;
     private CancellationTokenSource?         _monitorCts;
     private bool _disposed;
+    private readonly object _lifecycleLock = new();
 
     // ─── Observable state ─────────────────────────────────────────────────────
 
@@ -330,10 +331,31 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private async Task StartMonitoringAsync(CancellationToken _)
     {
+        lock (_lifecycleLock)
+        {
+            if (IsMonitoring)
+            {
+                Log.Warning("MainViewModel: StartMonitoringAsync called but already monitoring");
+                return;
+            }
+            State = MonitoringDisplayState.Monitoring;
+        }
+
         SyncCoordinatorProfiles();
         UpdateCoordinatorSettings();
-        _monitorCts = new CancellationTokenSource();
-        State = MonitoringDisplayState.Monitoring;
+
+        // Clean up any stale tokens definitively
+        try
+        {
+            _monitorCts?.Cancel();
+        }
+        catch (ObjectDisposedException) { }
+        finally
+        {
+            _monitorCts?.Dispose();
+            _monitorCts = new CancellationTokenSource();
+        }
+
         Log.Information("MainViewModel: monitoring started");
 
         try
@@ -344,15 +366,39 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         catch (Exception ex)
         {
             Log.Error(ex, "MainViewModel: StartMonitoring error");
-            State = MonitoringDisplayState.Idle;
+            lock (_lifecycleLock)
+            {
+                State = MonitoringDisplayState.Idle;
+            }
         }
     }
 
     private void StopMonitoring()
     {
-        _monitorCts?.Cancel();
+        lock (_lifecycleLock)
+        {
+            if (!IsMonitoring)
+            {
+                return;
+            }
+            State = MonitoringDisplayState.Idle;
+        }
+
+        Log.Information("MainViewModel: stopping monitoring...");
+
+        try
+        {
+            _monitorCts?.Cancel();
+        }
+        finally
+        {
+            _monitorCts?.Dispose();
+            _monitorCts = null;
+        }
+
+        _monitor.Stop();
         _coordinator.Stop();
-        State = MonitoringDisplayState.Idle;
+
         Log.Information("MainViewModel: monitoring stopped");
     }
 

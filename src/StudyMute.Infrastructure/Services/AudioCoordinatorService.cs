@@ -27,7 +27,8 @@ public sealed class AudioCoordinatorService : IAudioCoordinator
     private readonly ConcurrentDictionary<string, AudioSession> _allSessions = new();
 
     private CancellationTokenSource? _runningCts;
-    private int _isRunning = 0;
+    private readonly object _lifecycleLock = new();
+    public bool IsRunning => _runningCts != null;
     private bool _disposed;
     private bool _isStudyAudioActive = false;
 
@@ -48,12 +49,16 @@ public sealed class AudioCoordinatorService : IAudioCoordinator
 
     public async Task StartAsync(CancellationToken externalCt)
     {
-        if (Interlocked.Exchange(ref _isRunning, 1) == 1 || _runningCts != null)
+        lock (_lifecycleLock)
         {
-            return;
+            if (_runningCts != null)
+            {
+                Log.Warning("AudioCoordinatorService: StartAsync called while already running");
+                return;
+            }
+            _runningCts = CancellationTokenSource.CreateLinkedTokenSource(externalCt);
         }
 
-        _runningCts = CancellationTokenSource.CreateLinkedTokenSource(externalCt);
         var ct = _runningCts.Token;
 
         _monitor.SessionStarted += OnSessionStarted;
@@ -67,15 +72,31 @@ public sealed class AudioCoordinatorService : IAudioCoordinator
 
     public void Stop()
     {
-        // Strict Teardown Order:
-        // 1. Unsubscribe to prevent new events from mutating state during shutdown
-        _monitor.SessionStarted -= OnSessionStarted;
-        _monitor.SessionEnded -= OnSessionEnded;
-        _monitor.PeakLevelUpdated -= OnPeakLevelUpdated;
-        _activityEngine.GlobalStudyActivityChanged -= OnGlobalStudyActivityChanged;
+        lock (_lifecycleLock)
+        {
+            if (_runningCts == null)
+            {
+                return;
+            }
 
-        // 2. Halt the detection loop & fade progressions
-        _runningCts?.Cancel();
+            // Strict Teardown Order:
+            // 1. Unsubscribe to prevent new events from mutating state during shutdown
+            _monitor.SessionStarted -= OnSessionStarted;
+            _monitor.SessionEnded -= OnSessionEnded;
+            _monitor.PeakLevelUpdated -= OnPeakLevelUpdated;
+            _activityEngine.GlobalStudyActivityChanged -= OnGlobalStudyActivityChanged;
+
+            // 2. Halt the detection loop & fade progressions
+            try
+            {
+                _runningCts.Cancel();
+            }
+            finally
+            {
+                _runningCts.Dispose();
+                _runningCts = null;
+            }
+        }
         
         // 3. Clear engine so no further triggers can occur
         _activityEngine.Clear();
@@ -88,9 +109,10 @@ public sealed class AudioCoordinatorService : IAudioCoordinator
         _studySessions.Clear();
         _allSessions.Clear();
 
+        _isStudyAudioActive = false;
+
         TransitionTo(GlobalAudioState.Idle);
         
-        Interlocked.Exchange(ref _isRunning, 0);
         Log.Information("AudioCoordinatorService: stopped subscriptions");
     }
 
