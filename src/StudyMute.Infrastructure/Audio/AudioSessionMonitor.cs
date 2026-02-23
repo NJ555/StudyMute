@@ -41,27 +41,51 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
     private CancellationTokenSource? _debounceCts;
     private string? _currentDeviceId;
 
+    private bool _isDeviceNotificationRegistered;
+    private Task? _monitorTask;
+    private readonly object _lifecycleLock = new();
+
     public AudioSessionMonitor(CoreAudioSessionResolver resolver)
     {
         _resolver = resolver;
+        _enumerator = new MMDeviceEnumerator();
+        _deviceNotification = new DeviceChangedNotification(OnDeviceChanged);
     }
 
 
 
-    public Task StartAsync(CancellationToken ct)
+    public async Task StartAsync(CancellationToken ct)
     {
-        _ct = ct;
-        
-        _enumerator = new MMDeviceEnumerator();
-        _deviceNotification = new DeviceChangedNotification(OnDeviceChanged);
-        _enumerator.RegisterEndpointNotificationCallback(_deviceNotification);
+        // Prevent ghost loops by waiting for the old one to die asynchronously 
+        // without blocking UI threads.
+        var previousTask = _monitorTask;
+        if (previousTask != null && !previousTask.IsCompleted)
+        {
+            try { await previousTask.ConfigureAwait(false); } catch { }
+        }
+
+        lock (_lifecycleLock)
+        {
+            _ct = ct;
+            
+            if (!_isDeviceNotificationRegistered && _enumerator != null && _deviceNotification != null)
+            {
+                try
+                {
+                    _enumerator.RegisterEndpointNotificationCallback(_deviceNotification);
+                    _isDeviceNotificationRegistered = true;
+                }
+                catch (Exception ex)
+                {
+                    Log.Warning(ex, "AudioSessionMonitor: failed to register endpoint notification");
+                }
+            }
+
+            // Start self-healing peak monitoring loop
+            _monitorTask = Task.Run(() => MonitoringLoopAsync());
+        }
 
         _ = Task.Run(() => InitialiseDeviceAsync());
-        
-        // Start self-healing peak monitoring loop
-        _ = Task.Run(() => MonitoringLoopAsync());
-        
-        return Task.CompletedTask;
     }
 
     private async Task MonitoringLoopAsync()
@@ -317,19 +341,39 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
             try { _device.Dispose(); } catch { }
             _device = null;
         }
+
+        _activeSessions.Clear();
     }
 
     public void Stop()
     {
-        _isResetting = true;
-        CleanupDevice();
-        try
+        lock (_lifecycleLock)
         {
-            if (_enumerator != null && _deviceNotification != null)
-                _enumerator.UnregisterEndpointNotificationCallback(_deviceNotification);
+            _isResetting = true;
+            
+            try
+            {
+                CleanupDevice();
+                if (_isDeviceNotificationRegistered && _enumerator != null && _deviceNotification != null)
+                {
+                    _enumerator.UnregisterEndpointNotificationCallback(_deviceNotification);
+                    _isDeviceNotificationRegistered = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "AudioSessionMonitor: error during Stop cleanup");
+            }
+
+            // Clear device identity so next Start does full init
+            _currentDeviceId = string.Empty;
+
+            // Notice we do NOT Wait() on _monitorTask here to avoid deadlocking the UI thread.
+            // StartAsync safely awaits the dead loop before spawning a new one.
+
+            _isResetting = false;
+            Log.Information("AudioSessionMonitor: stopped and reset successfully");
         }
-        catch { }
-        _isResetting = false;
     }
 
     public void Dispose()
@@ -337,7 +381,10 @@ public sealed class AudioSessionMonitor : IAudioSessionMonitor
         if (_disposed) return;
         _disposed = true;
         Stop();
-        _enumerator?.Dispose();
+        
+        try { _enumerator?.Dispose(); } catch { }
+        _enumerator = null;
+        _deviceNotification = null;
     }
 
     // ─── Per-session event handler ────────────────────────────────────────────
