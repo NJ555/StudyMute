@@ -1,0 +1,510 @@
+<Window x:Class="StudyMute.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:StudyMute.UI.Converters"
+        xmlns:vm="clr-namespace:StudyMute.UI.ViewModels"
+        Title="StudyMute"
+        Width="960" Height="700"
+        MinWidth="760" MinHeight="580"
+        Background="{DynamicResource AppBg}"
+        Foreground="{DynamicResource TextDark}"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanResizeWithGrip">
+
+    <Window.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis"/>
+        <conv:StateToColorConverter     x:Key="StateColor"/>
+        <conv:StateToStringConverter    x:Key="StateStr"/>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="62"/>   <!-- Header bar -->
+            <RowDefinition Height="*"/>    <!-- Main content -->
+            <RowDefinition Height="Auto"/> <!-- Log expander -->
+        </Grid.RowDefinitions>
+
+        <!-- ══════════════════════════════════════════════════════════
+             ROW 0  ·  HEADER BAR
+        ══════════════════════════════════════════════════════════════ -->
+        <Border Grid.Row="0" Background="{StaticResource HeaderGradient}">
+            <Border.Effect>
+                <DropShadowEffect Color="#6C63FF" BlurRadius="18" ShadowDepth="2" Opacity="0.35"/>
+            </Border.Effect>
+            <Grid Margin="20,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- App name -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="🎵" FontSize="22" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <StackPanel>
+                        <TextBlock Text="StudyMute" FontSize="18" FontWeight="Bold"
+                                   Foreground="White" VerticalAlignment="Center"/>
+                        <TextBlock Text="Made by NJ" FontSize="9" Foreground="#FFFFFFAA"
+                                   Margin="1,0,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Status pill -->
+                <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="#22FFFFFF" CornerRadius="20" Padding="16,6">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="10" Height="10" VerticalAlignment="Center" Margin="0,0,8,0"
+                                 Fill="{Binding State, Converter={StaticResource StateColor}}"/>
+                        <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="White"
+                                   Text="{Binding State, Converter={StaticResource StateStr}}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Theme Toggle -->
+                <Button Grid.Column="2"
+                        Background="#22FFFFFF" Foreground="White" BorderThickness="0"
+                        FontSize="16" Padding="12,6" Margin="0,0,16,0"
+                        Cursor="Hand" Command="{Binding ToggleThemeCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button">
+                            <Setter Property="Content" Value="🌙"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDarkMode}" Value="True">
+                                    <Setter Property="Content" Value="☀️"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <Button.Resources>
+                        <Style TargetType="Border">
+                            <Setter Property="CornerRadius" Value="16"/>
+                        </Style>
+                    </Button.Resources>
+                </Button>
+
+                <!-- START button -->
+                <Button Grid.Column="3" Content="▶  Start"
+                        Style="{StaticResource PrimaryButton}"
+                        Margin="0,0,10,0"
+                        Command="{Binding StartMonitoringCommand}"
+                        Visibility="{Binding IsMonitoring, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}"/>
+
+                <!-- STOP button -->
+                <Button Grid.Column="4" Content="■  Stop"
+                        Style="{StaticResource DangerButton}"
+                        Margin="0,0,0,0"
+                        Command="{Binding StopMonitoringCommand}"
+                        Visibility="{Binding IsMonitoring, Converter={StaticResource BoolToVis}}"/>
+            </Grid>
+        </Border>
+
+        <!-- ══════════════════════════════════════════════════════════
+             ROW 1  ·  MAIN CONTENT (three column layout)
+        ══════════════════════════════════════════════════════════════ -->
+        <Grid Grid.Row="1" Margin="16,16,16,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="260"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ══════════════ MUSIC APPS CARD ══════════════ -->
+            <Border Grid.Column="0" Background="{DynamicResource CardBg}" CornerRadius="14"
+                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1.5">
+                <Border.Effect>
+                    <DropShadowEffect Color="#3B82F6" BlurRadius="14" ShadowDepth="0" Opacity="0.1"/>
+                </Border.Effect>
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Card header accent bar + title -->
+                    <Border Grid.Row="0" Background="{StaticResource MusicGradient}"
+                            CornerRadius="8" Height="4" Margin="0,0,0,12"/>
+
+                    <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="🎵" FontSize="16" Margin="0,0,6,0"/>
+                            <TextBlock Text="MUSIC APPS" FontSize="12" FontWeight="Bold"
+                                       Foreground="{StaticResource MusicAccent}"/>
+                        </StackPanel>
+                        <TextBlock Text="Use keywords like 'youtube' to target specific tabs"
+                                   FontSize="11" Foreground="{DynamicResource TextMuted}"
+                                   Margin="0,3,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <!-- Apps list -->
+                    <ListView Grid.Row="2" ItemsSource="{Binding MusicApps}"
+                              BorderThickness="0" Background="Transparent"
+                              ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource MusicBg}" CornerRadius="8"
+                                        Padding="10,6" Margin="0,2">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                                <TextBlock Text="{Binding FriendlyName}"
+                                                           FontWeight="SemiBold" FontSize="12"
+                                                           Foreground="{DynamicResource TextDark}"
+                                                           VerticalAlignment="Center"/>
+                                                
+                                                <!-- Status Badge -->
+                                                <Border Margin="6,0,0,0" Padding="4,2" CornerRadius="4" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource BadgeIdleBg}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource MusicBadgeActiveBg}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="6" Height="6" Margin="0,0,4,0" VerticalAlignment="Center">
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse">
+                                                                    <Setter Property="Fill" Value="{DynamicResource BadgeIdleText}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                            <Setter Property="Fill" Value="{DynamicResource MusicBadgeActiveText}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+                                                        <TextBlock FontSize="9" FontWeight="Bold" VerticalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Text" Value="Idle"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource BadgeIdleText}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                            <Setter Property="Text" Value="Active"/>
+                                                                            <Setter Property="Foreground" Value="{DynamicResource MusicBadgeActiveText}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding ProcessNamePattern}"
+                                                       FontSize="10" Foreground="{DynamicResource MusicAccent}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="✕"
+                                                Style="{StaticResource RemoveButton}"
+                                                Command="{Binding DataContext.RemoveMusicAppCommand,
+                                                  RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <!-- Add button -->
+                    <Button Grid.Row="3" Content="＋ Add Music App"
+                            Style="{StaticResource AddButton}"
+                            Margin="0,10,0,0"
+                            Command="{Binding AddMusicAppCommand}"
+                            HorizontalAlignment="Stretch"/>
+                </Grid>
+            </Border>
+
+            <!-- ══════════════ STUDY APPS CARD ══════════════ -->
+            <Border Grid.Column="2" Background="{DynamicResource CardBg}" CornerRadius="14"
+                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1.5">
+                <Border.Effect>
+                    <DropShadowEffect Color="#8B5CF6" BlurRadius="14" ShadowDepth="0" Opacity="0.1"/>
+                </Border.Effect>
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="{StaticResource StudyGradient}"
+                            CornerRadius="8" Height="4" Margin="0,0,0,12"/>
+
+                    <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="📚" FontSize="16" Margin="0,0,6,0"/>
+                            <TextBlock Text="STUDY APPS" FontSize="12" FontWeight="Bold"
+                                       Foreground="{StaticResource StudyAccent}"/>
+                        </StackPanel>
+                        <TextBlock Text="Audio activity from these apps triggers music fade"
+                                   FontSize="11" Foreground="{DynamicResource TextMuted}"
+                                   Margin="0,3,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <ListView Grid.Row="2" ItemsSource="{Binding StudyApps}"
+                              BorderThickness="0" Background="Transparent"
+                              ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource StudyBg}" CornerRadius="8"
+                                        Padding="10,6" Margin="0,2">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                                <TextBlock Text="{Binding FriendlyName}"
+                                                           FontWeight="SemiBold" FontSize="12"
+                                                           Foreground="{DynamicResource TextDark}"
+                                                           VerticalAlignment="Center"/>
+                                                
+                                                <!-- Status Badge -->
+                                                <Border Margin="6,0,0,0" Padding="4,2" CornerRadius="4" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource BadgeIdleBg}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource StudyBadgeActiveBg}"/> 
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="6" Height="6" Margin="0,0,4,0" VerticalAlignment="Center">
+                                                            <Ellipse.Style>
+                                                                <Style TargetType="Ellipse">
+                                                                    <Setter Property="Fill" Value="{DynamicResource BadgeIdleText}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                            <Setter Property="Fill" Value="{DynamicResource StudyBadgeActiveText}"/> 
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Ellipse.Style>
+                                                        </Ellipse>
+                                                        <TextBlock FontSize="9" FontWeight="Bold" VerticalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Text" Value="Idle"/>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource BadgeIdleText}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                            <Setter Property="Text" Value="Active"/>
+                                                                            <Setter Property="Foreground" Value="{DynamicResource StudyBadgeActiveText}"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding ProcessNamePattern}"
+                                                       FontSize="10" Foreground="{DynamicResource StudyAccent}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="✕"
+                                                Style="{StaticResource RemoveButton}"
+                                                Command="{Binding DataContext.RemoveStudyAppCommand,
+                                                  RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <Button Grid.Row="3" Content="＋ Add Study App"
+                            Style="{StaticResource AddButtonStudy}"
+                            Margin="0,10,0,0"
+                            Command="{Binding AddStudyAppCommand}"
+                            HorizontalAlignment="Stretch"/>
+                </Grid>
+            </Border>
+
+            <!-- ══════════════ SETTINGS CARD ══════════════ -->
+            <Border Grid.Column="4" Background="{DynamicResource CardBg}" CornerRadius="14"
+                    BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1.5">
+                <Border.Effect>
+                    <DropShadowEffect Color="#94A3B8" BlurRadius="14" ShadowDepth="0" Opacity="0.12"/>
+                </Border.Effect>
+                <Grid Margin="16">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Height="4" CornerRadius="8" Margin="0,0,0,12">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#F59E0B" Offset="0"/>
+                                <GradientStop Color="#EF4444" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+
+                    <StackPanel Grid.Row="1" Margin="0,0,0,16">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="⚙️" FontSize="15" Margin="0,0,6,0"/>
+                            <TextBlock Text="SETTINGS" FontSize="12" FontWeight="Bold"
+                                       Foreground="{StaticResource AccentOrange}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="2">
+                        <!-- Volume slider -->
+                        <Border Background="{StaticResource CardBg2}" CornerRadius="10" Padding="12" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="MUSIC VOLUME DURING STUDY ACTIVITY"
+                                           FontSize="10" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>
+                                <TextBlock Foreground="{DynamicResource AccentPurple}"
+                                           FontWeight="Bold" FontSize="26" Margin="0,0,0,6">
+                                    <TextBlock.Text>
+                                        <Binding Path="VolumeFadePercent" StringFormat="{}{0:F0}%"/>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                                <Slider Style="{StaticResource ModernSlider}"
+                                        Minimum="0" Maximum="100"
+                                        Value="{Binding VolumeFadePercent}"
+                                        TickFrequency="5" IsSnapToTickEnabled="True"/>
+                                <TextBlock Text="Lower = quieter music during study audio"
+                                           FontSize="10" Foreground="{DynamicResource TextMuted}"
+                                           Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Fade duration slider -->
+                        <Border Background="{StaticResource CardBg2}" CornerRadius="10" Padding="12">
+                            <StackPanel>
+                                <TextBlock Text="FADE DURATION"
+                                           FontSize="10" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextMuted}" Margin="0,0,0,6"/>
+                                <TextBlock Foreground="{DynamicResource AccentTeal}"
+                                           FontWeight="Bold" FontSize="26" Margin="0,0,0,6">
+                                    <TextBlock.Text>
+                                        <Binding Path="FadeDurationMs" StringFormat="{}{0:F0} ms"/>
+                                    </TextBlock.Text>
+                                </TextBlock>
+                                <Slider Style="{StaticResource ModernSlider}"
+                                        Minimum="100" Maximum="2000"
+                                        Value="{Binding FadeDurationMs}"
+                                        TickFrequency="100" IsSnapToTickEnabled="True"/>
+                                <TextBlock Text="Time to smoothly fade up / down"
+                                           FontSize="10" Foreground="{DynamicResource TextMuted}"
+                                           Margin="0,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ══════════════════════════════════════════════════════════
+             ROW 2  ·  BOTTOM PANELS
+        ══════════════════════════════════════════════════════════════ -->
+        <StackPanel Grid.Row="2" Margin="16,0,16,10">
+            <!-- Inspector -->
+            <Expander Header="🎛  Active Audio Sessions" Margin="0,0,0,10"
+                      Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderColor}"
+                      BorderThickness="1" Foreground="{DynamicResource TextMid}">
+                <Border Background="{DynamicResource CardBg2}" MaxHeight="200" Padding="12,8">
+                    <ListView ItemsSource="{Binding ActiveSessions}" BorderThickness="0" Background="Transparent"
+                              ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource CardBg}" CornerRadius="8" Padding="12,8" Margin="0,0,0,6"
+                                        BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/> <!-- Status -->
+                                            <ColumnDefinition Width="*"/>    <!-- Name -->
+                                            <ColumnDefinition Width="80"/>   <!-- Volume -->
+                                            <ColumnDefinition Width="Auto"/> <!-- Buttons -->
+                                        </Grid.ColumnDefinitions>
+                                        
+                                        <!-- Status Indicator -->
+                                        <Ellipse Grid.Column="0" Width="10" Height="10" Margin="0,0,12,0" VerticalAlignment="Center">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{DynamicResource BadgeIdleText}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource StateMonitor}"/> <!-- Green active -->
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        
+                                        <!-- Name -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextDark}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding ProcessName}" FontSize="11" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+
+                                        <!-- Volume -->
+                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource TextMid}">
+                                            <TextBlock.Text>
+                                                <Binding Path="VolumePercent" StringFormat="{}{0:F0}%"/>
+                                            </TextBlock.Text>
+                                        </TextBlock>
+
+                                        <!-- Buttons -->
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="Use as Music" Margin="0,0,8,0"
+                                                    Style="{StaticResource OutlineButtonSmall}"
+                                                    Command="{Binding DataContext.UseAsMusicCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <Button Content="Use as Study"
+                                                    Style="{StaticResource OutlineButtonSmall}"
+                                                    Command="{Binding DataContext.UseAsStudyCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Border>
+            </Expander>
+
+            <!-- Activity Log -->
+            <Expander Header="🗒  Activity Log"
+                      Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource BorderColor}"
+                      BorderThickness="1" Foreground="{DynamicResource TextMid}">
+                <Border Background="{DynamicResource CardBg2}" MaxHeight="140" Padding="12,8">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="LogScroller">
+                        <ItemsControl ItemsSource="{Binding LogEntries}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="11"
+                                               Foreground="{DynamicResource TextMid}"
+                                               TextWrapping="Wrap" Margin="0,1"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </Expander>
+        </StackPanel>
+    </Grid>
+</Window>
